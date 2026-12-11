@@ -1,16 +1,20 @@
 import express from "express";
+// @ts-expect-error cors type declarations are not installed
 import cors from "cors";
 
 import { workflowsRouter } from "./routers/workflows.js";
 import { nodesRouter } from "./routers/nodes.js";
 import { connectionsRouter } from "./routers/connections.js";
-import { authRouter } from "./routers/auth.js";
+import { authRouter, gmailOAuthCallback } from "./routers/auth.js";
 import { authMiddleware } from "./middleware/auth.js";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Desktop OAuth clients redirect to a loopback URL without a path.
+app.get("/", gmailOAuthCallback);
 
 // Auth endpoints (public — these issue the JWT).
 app.use("/api/auth", authRouter);

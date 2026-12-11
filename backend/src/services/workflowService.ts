@@ -17,22 +17,24 @@ export interface Node {
 }
 export const createWorkflow = async (
     name: string,
-    description: string
+    description: string,
+    userId: string
 ) => {
 
     const workflow =
         await createWorkflowQuery(
             uuidv4(),
             name,
-            description
+            description,
+            userId
         );
 
     return workflow;
 };
-export const getWorkflows = async () => {
+export const getWorkflows = async (userId: string) => {
 
     const workflows =
-        await getWorkflowsQuery();
+        await getWorkflowsQuery(userId);
 
     return workflows;
 };

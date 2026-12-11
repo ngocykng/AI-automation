@@ -4,6 +4,41 @@ const gemini = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY!, // API key từ Google AI Studio
 });
 
+const youtubeSummaryPrompt = `
+Hãy tóm tắt danh sách video từ dữ liệu JSON đầu vào.
+Với mỗi video, lấy tên kênh, tiêu đề và tóm tắt chủ đề chính dựa trên tiêu đề và mô tả.
+Chuẩn hóa dữ liệu: xóa khoảng trắng thừa ở đầu/cuối, gộp nhiều khoảng trắng liên tiếp,
+loại bỏ ký tự điều khiển và nội dung HTML/Markdown nếu có. Giữ nguyên dấu tiếng Việt,
+khoảng trắng giữa các từ và dấu câu cần thiết; không tự bịa thông tin.
+
+Chỉ trả về một JSON array hợp lệ, không thêm Markdown hay giải thích, theo đúng dạng:
+[{"channelName":"Tên kênh","title":"Tiêu đề","mainTopic":"Chủ đề chính"}]
+Nếu không xác định được chủ đề, để mainTopic là chuỗi rỗng.
+`;
+
+const isYouTubeVideoList = (input: string): boolean => {
+    let data: unknown;
+
+    try {
+        data = JSON.parse(input);
+    } catch (error) {
+        if (error instanceof SyntaxError) {
+            return false;
+        }
+        throw error;
+    }
+
+    return Array.isArray(data)
+        && data.length > 0
+        && data.every(
+            item =>
+                item !== null
+                && typeof item === "object"
+                && "title" in item
+                && "channelTitle" in item
+        );
+};
+
 async function runGroq(prompt: string) {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -12,7 +47,7 @@ async function runGroq(prompt: string) {
             Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
         },
         body: JSON.stringify({
-            model: "llama-3.1-8b-instant",
+            model: "openai/gpt-oss-20b",
             messages: [
                 { role: "user", content: prompt }
             ],
@@ -46,7 +81,10 @@ export const runAIAgent = async (
     config: any
 ): Promise<string> => {
 
-    const prompt = config?.prompt || "";
+    const userPrompt = config?.prompt?.trim() || "";
+    const prompt = isYouTubeVideoList(input)
+        ? [userPrompt, youtubeSummaryPrompt].filter(Boolean).join("\n\n")
+        : userPrompt;
     const provider = config?.provider || "gemini"; // 👈 chọn provider
     const model = config?.model;
 

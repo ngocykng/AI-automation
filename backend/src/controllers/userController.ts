@@ -18,7 +18,7 @@ const SECRET: string = JWT_SECRET!;
 const DUMMY_HASH = bcrypt.hashSync("dummy", 12);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 12;
+const MIN_PASSWORD_LENGTH = 6;
 
 export async function register(
     req: Request,
@@ -96,14 +96,14 @@ export async function login(
         }
 
         const token = jwt.sign(
-            { userId: user.id, email: user.email },
+            { userId: user.id, email: user.email, role: user.role },
             SECRET,
             { expiresIn: "7d", algorithm: "HS256" }
         );
 
         return res.json({
             token,
-            user: { id: user.id, email: user.email }
+            user: { id: user.id, email: user.email, role: user.role }
         });
     } catch (err) {
         console.error(err);

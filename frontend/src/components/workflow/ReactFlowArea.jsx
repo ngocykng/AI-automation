@@ -7,6 +7,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import CustomNode from "../nodes/CustomNode";
+import { useTheme } from "../../context/ThemeContext.js";
 
 export default function ReactFlowArea({
     nodes,
@@ -19,6 +20,7 @@ export default function ReactFlowArea({
     onDrop,
     onDragOver
 }) {
+    const { theme } = useTheme();
 
     const nodeTypes = {
         custom: CustomNode
@@ -40,7 +42,7 @@ export default function ReactFlowArea({
             onDragOver={onDragOver}
             fitView
         >
-            <Background />
+            <Background color={theme === "dark" ? "#514a61" : "#cbd5e1"} />
             <Controls />
         </ReactFlow>
     );

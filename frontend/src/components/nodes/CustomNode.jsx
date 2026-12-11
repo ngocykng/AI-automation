@@ -15,6 +15,10 @@ function CustomNode({ data, selected }) {
     // blow up the node height on the canvas.
     const modelName = data?.config?.model;
     const promptText = data?.config?.prompt || data?.label || "";
+    const emailTo = data?.config?.to;
+    const emailSubject = data?.config?.subject;
+    const httpMethod = (data?.config?.method || "GET").toUpperCase();
+    const httpUrl = data?.config?.url;
 
     return (
         <div
@@ -59,18 +63,52 @@ function CustomNode({ data, selected }) {
                 has configured so the user can recognize it at a glance
                 without opening the settings panel. */}
             <div className="custom-node-body">
-                {modelName && (
-                    <div className="custom-node-row">
-                        <span className="custom-node-key">Model</span>
-                        <span className="custom-node-val">{modelName}</span>
-                    </div>
-                )}
-                {promptText && (
-                    <div className="custom-node-prompt">
-                        {promptText.length > 60
-                            ? promptText.slice(0, 60) + "…"
-                            : promptText}
-                    </div>
+                {data?.type === "http" ? (
+                    <>
+                        <div className="custom-node-row">
+                            <span className="custom-node-key">Method</span>
+                            <span className="custom-node-val">{httpMethod}</span>
+                        </div>
+                        {httpUrl && (
+                            <div className="custom-node-prompt">
+                                {httpUrl.length > 60
+                                    ? httpUrl.slice(0, 60) + "…"
+                                    : httpUrl}
+                            </div>
+                        )}
+                    </>
+                ) : data?.type === "email" ? (
+                    <>
+                        {emailTo && (
+                            <div className="custom-node-row">
+                                <span className="custom-node-key">To</span>
+                                <span className="custom-node-val">{emailTo}</span>
+                            </div>
+                        )}
+                        {emailSubject && (
+                            <div className="custom-node-prompt">
+                                {emailSubject.length > 60
+                                    ? emailSubject.slice(0, 60) + "…"
+                                    : emailSubject}
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <>
+                        {modelName && (
+                            <div className="custom-node-row">
+                                <span className="custom-node-key">Model</span>
+                                <span className="custom-node-val">{modelName}</span>
+                            </div>
+                        )}
+                        {promptText && (
+                            <div className="custom-node-prompt">
+                                {promptText.length > 60
+                                    ? promptText.slice(0, 60) + "…"
+                                    : promptText}
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
 

@@ -3,7 +3,8 @@ import { nodeRegistry } from "./nodeRegistry.js";
 export async function runNode(
     node: any,
     input: any,
-    runId?: string
+    runId?: string,
+    userId?: string
 ) {
 
     const executor =
@@ -20,6 +21,7 @@ export async function runNode(
     return await executor(
         input,
         node.config,
-        runId
+        runId,
+        userId
     );
 }

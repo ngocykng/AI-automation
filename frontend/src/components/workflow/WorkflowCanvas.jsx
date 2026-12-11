@@ -210,7 +210,7 @@ const styles = {
         flexDirection: "column",
         width: "100%",
         height: "100vh",
-        background: "#f8fafc",
+        background: "var(--canvas-bg)",
         fontFamily:
             "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         overflow: "hidden",
@@ -225,6 +225,6 @@ const styles = {
         flex: 1,
         minWidth: 0,
         position: "relative",
-        background: "#f8fafc",
+        background: "var(--canvas-bg)",
     },
 };

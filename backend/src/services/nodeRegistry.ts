@@ -1,4 +1,6 @@
 import { exportWorkflowExcel } from "./exportexel.js";
+import { sendGmailEmail } from "./gmailService.js";
+import { executeHttpRequest } from "./httpService.js";
 import { runAIAgent } from "./runAIagent.js";
 import { searchyoutobe } from "./youtobe.js";
 
@@ -7,7 +9,7 @@ export const nodeRegistry = {
         input: any,
         config: any
     ) => {
-        return config?.response || input;
+        return await executeHttpRequest(input, config);
     },
     ai: async (
         input: any,
@@ -47,5 +49,14 @@ export const nodeRegistry = {
         input: any
     ) => {
         return { merged: input };
+    },
+    email: async (
+        input: any,
+        config: any,
+        _runId?: string,
+        userId?: string
+    ) => {
+        return await sendGmailEmail(input, config, userId);
     }
+
 }

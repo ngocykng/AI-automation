@@ -26,6 +26,14 @@ npm install
 npm run dev
 ```
 
+Tạo tài khoản quản trị ban đầu: đặt `ADMIN_BOOTSTRAP_PASSWORD` trong môi trường terminal (không ghi mật khẩu vào source code), sau đó chạy một lần:
+
+```bash
+npm run seed:admin
+```
+
+Script tạo `admin@gmail.com`, băm mật khẩu bằng bcrypt và không thay đổi tài khoản nếu tài khoản admin đã tồn tại.
+
 Chạy frontend:
 
 ```bash

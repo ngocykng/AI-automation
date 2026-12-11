@@ -16,8 +16,8 @@ export default function WorkflowPage() {
             {/* LEFT SIDEBAR */}
             <div style={{
                 width: "180,180",
-                background: "#1e1e1e",
-                color: "white",
+                background: "var(--surface)",
+                color: "var(--text-primary)",
                 overflowY: "auto"
             }}>
                 <NodePalette workflowId={id} />

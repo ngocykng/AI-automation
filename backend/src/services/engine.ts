@@ -16,7 +16,8 @@ export async function executeWorkflow(
   workflowId: string,
   workflowInput: any,
   nodes: any[],
-  connections: any[]
+  connections: any[],
+  userId?: string
 ) {
   // Tạo workflow run TRƯỚC khi execute để node excel có runId hợp lệ
   const run = await createWorkflowRun(workflowId);
@@ -88,7 +89,8 @@ export async function executeWorkflow(
       output = await runNode(
         node,
         input,
-        runId
+        runId,
+        userId
       );
       await createNodeRun(
         runId,

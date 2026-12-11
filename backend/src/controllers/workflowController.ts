@@ -11,15 +11,27 @@ import { getNodesByWorkflow } from "../services/nodeService.js";
 import { getStartNode } from "../services/workflowService.js";
 import { getworkflowRun } from "../queries/workflowQueries.js";
 import pool from "../database/connection.js";
-import ExelJS from "exceljs";
 import console from "node:console";
-import { getNodeRunsByRunId } from "../queries/nodeRunQueries.js";
+import { buildWorkflowExcel } from "../services/exportexel.js";
+
+function getAuthenticatedUserId(req: Request): string | null {
+    const rawUserId = (req as Request & { user?: { userId?: unknown } }).user?.userId;
+    if (rawUserId === undefined || rawUserId === null || String(rawUserId).trim() === "") {
+        return null;
+    }
+    return String(rawUserId);
+}
+
 export const create = async (
     req: Request,
     res: Response
 ) => {
 
     try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId) {
+            return res.status(401).json({ message: "Unauthorized" });
+        }
 
         console.log(req.body);
 
@@ -31,7 +43,8 @@ export const create = async (
         const workflow =
             await createWorkflow(
                 name,
-                description
+                description,
+                userId
             );
 
         res.status(201).json(workflow);
@@ -53,9 +66,13 @@ export const getAll = async (
 ) => {
 
     try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId) {
+            return res.status(401).json({ message: "Unauthorized" });
+        }
 
         const workflows =
-            await getWorkflows();
+            await getWorkflows(userId);
 
         res.json(workflows);
 
@@ -109,12 +126,16 @@ export const runWorkflow = async (
         const workflow =
             await getWorkflowGraph(id);
 
+        const rawUserId = (req as Request & { user?: { userId?: unknown } }).user?.userId;
+        const userId = rawUserId !== undefined && rawUserId !== null ? String(rawUserId) : undefined;
+
         const result =
             await executeWorkflow(
                 id,
                 input,
                 workflow.nodes,
-                workflow.connections
+                workflow.connections,
+                userId
             );
 
         res.json(result);
@@ -196,49 +217,7 @@ export const exprtworkflowExcel = async (
 
     const lastRun = runs[0];
 
-    const nodeRuns =
-        await getNodeRunsByRunId(
-            lastRun.id
-        );
-
-    const workbook =
-        new ExelJS.Workbook();
-
-    const sheet =
-        workbook.addWorksheet(
-            "Results"
-        );
-
-    sheet.columns = [
-        {
-            header: "Node ID",
-            key: "nodeId",
-            width: 40
-        },
-        {
-            header: "Status",
-            key: "status",
-            width: 20
-        },
-        {
-            header: "Output",
-            key: "output",
-            width: 80
-        }
-    ];
-
-    nodeRuns.forEach((row: any) => {
-
-        sheet.addRow({
-            nodeId: row.node_id,
-            status: row.status,
-            output:
-                typeof row.output === "object"
-                    ? JSON.stringify(row.output)
-                    : row.output
-        });
-
-    });
+    const workbook = await buildWorkflowExcel(lastRun.id);
 
     res.setHeader(
         "Content-Type",

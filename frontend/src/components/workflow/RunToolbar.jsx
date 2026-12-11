@@ -59,8 +59,8 @@ const styles = {
         height: 60,
         flexShrink: 0,
         padding: "0 20px",
-        background: "#ffffff",
-        borderBottom: "1px solid #e5e7eb",
+        background: "var(--surface)",
+        borderBottom: "1px solid var(--border)",
         boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
         fontFamily:
             "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -82,12 +82,12 @@ const styles = {
     name: {
         fontSize: 14,
         fontWeight: 600,
-        color: "#0f172a",
+        color: "var(--text-primary)",
         lineHeight: 1.2,
     },
     sub: {
         fontSize: 11,
-        color: "#94a3b8",
+        color: "var(--text-secondary)",
         marginTop: 2,
     },
     actions: {
@@ -110,9 +110,9 @@ const styles = {
         fontFamily: "inherit",
     },
     btnGhost: {
-        background: "#ffffff",
-        color: "#475569",
-        borderColor: "#e2e8f0",
+        background: "var(--surface)",
+        color: "var(--text-secondary)",
+        borderColor: "var(--border-strong)",
     },
     btnPrimary: {
         background: "#10b981",
