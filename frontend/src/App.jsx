@@ -6,7 +6,7 @@ import { Navigate } from "react-router-dom";
 
 import MainLayout from "./page/MainLayout";
 // import WorkflowEditorPage from "./page/WorkflowEditorPage";
-import HomePage from "./page/HomePage";
+import HomePage from "./page/Homepage";
 import WorkflowPage from "./page/WorkflowPage";
 import Loginpage from "./page/Loginpage";
 import Registerpage from "./page/Registerpage";
