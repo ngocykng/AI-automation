@@ -120,6 +120,34 @@
     -webkit-box-orient: vertical;
 }
 
+/* Nút chạy riêng nhánh kết nối phía sau Manual Trigger. */
+.custom-node-run-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 30px;
+    margin-top: 3px;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    background: #0f9f78;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background .15s ease, opacity .15s ease;
+}
+
+.custom-node-run-button:hover:not(:disabled) {
+    background: #0b8666;
+}
+
+.custom-node-run-button:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
 /* Handles (the little dots on the edges used to draw connections).
    Bigger than the @xyflow/react default so they're easier to grab. */
 .custom-node-handle {

@@ -15,6 +15,9 @@ if (!process.env.JWT_SECRET) {
 }
 
 const { app } = await import("./app.js");
+const { startScheduleScheduler } = await import("./services/scheduleScheduler.js");
+
+await startScheduleScheduler();
 
 const PORT = Number(process.env.PORT) || 3000;
 

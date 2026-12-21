@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test src/services/topologicalSort.test.ts src/services/httpService.test.ts src/services/scheduleConfig.test.ts src/services/gmailMessageParser.test.ts",
     "dev": "tsx watch src/main.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts"
   },
@@ -20,6 +20,7 @@
     "express": "^5.2.1",
     "googleapis": "^173.0.0",
     "jsonwebtoken": "^9.0.3",
+    "node-cron": "^4.6.0",
     "pg": "^8.21.0",
     "uuid": "^14.0.0"
   },

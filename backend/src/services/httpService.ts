@@ -22,7 +22,7 @@ const SENSITIVE_REDIRECT_HEADERS = new Set([
     "proxy-authorization",
 ]);
 
-const blockedAddresses = new BlockList();
+const blockedIpv4Addresses = new BlockList();
 const blockedIpv4Subnets: Array<[string, number]> = [
     ["0.0.0.0", 8],
     ["10.0.0.0", 8],
@@ -41,9 +41,10 @@ const blockedIpv4Subnets: Array<[string, number]> = [
     ["240.0.0.0", 4],
 ];
 for (const [address, prefix] of blockedIpv4Subnets) {
-    blockedAddresses.addSubnet(address, prefix, "ipv4");
+    blockedIpv4Addresses.addSubnet(address, prefix, "ipv4");
 }
 
+const blockedIpv6Addresses = new BlockList();
 const blockedIpv6Subnets: Array<[string, number]> = [
     ["::", 96],
     ["::ffff:0:0", 96],
@@ -59,7 +60,15 @@ const blockedIpv6Subnets: Array<[string, number]> = [
     ["ff00::", 8],
 ];
 for (const [address, prefix] of blockedIpv6Subnets) {
-    blockedAddresses.addSubnet(address, prefix, "ipv6");
+    blockedIpv6Addresses.addSubnet(address, prefix, "ipv6");
+}
+
+// Tách BlockList theo họ IP để dải IPv4-mapped IPv6 không ảnh hưởng
+// nhầm đến kết quả kiểm tra các địa chỉ IPv4 thông thường.
+export function isBlockedAddress(address: string, family: 4 | 6): boolean {
+    return family === 4
+        ? blockedIpv4Addresses.check(address, "ipv4")
+        : blockedIpv6Addresses.check(address, "ipv6");
 }
 
 function formatInput(input: unknown): string {
@@ -112,8 +121,11 @@ async function resolvePublicAddress(url: URL) {
     }
 
     for (const address of addresses) {
-        const addressFamily = address.family === 4 ? "ipv4" : "ipv6";
-        if (blockedAddresses.check(address.address, addressFamily)) {
+        const family = isIP(address.address);
+        if (family !== 4 && family !== 6) {
+            throw new Error("HTTP node hostname resolved to an invalid IP address.");
+        }
+        if (isBlockedAddress(address.address, family)) {
             throw new Error("HTTP node cannot connect to private or reserved IP addresses.");
         }
     }
@@ -159,8 +171,12 @@ async function requestWithRedirectValidation(
                     method: currentMethod,
                     headers,
                     signal,
-                    lookup: (_hostname, _options, callback) => {
-                        callback(null, address.address, address.family);
+                    lookup: (_hostname, options, callback) => {
+                        if (options.all) {
+                            callback(null, [address]);
+                        } else {
+                            callback(null, address.address, address.family);
+                        }
                     },
                 },
                 resolve

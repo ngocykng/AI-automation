@@ -5,6 +5,8 @@ import {
     Youtube,
     FileSpreadsheet,
     Download,
+    PlayCircle,
+    CalendarClock,
 } from "lucide-react";
 
 // Central registry for every node type used in the workflow editor.
@@ -12,6 +14,26 @@ import {
 // rendering, and the settings panel. Add a new node type here and it
 // shows up everywhere — no other files need to change.
 export const NODE_REGISTRY = {
+    manual_trigger: {
+        type: "manual_trigger",
+        label: "Manual Trigger",
+        description: "Start this workflow when Run is clicked",
+        icon: PlayCircle,
+        color: "#0f9f78",
+        bg: "#d7f5eb",
+        border: "#7dd9b9",
+        category: "Triggers",
+    },
+    schedule_trigger: {
+        type: "schedule_trigger",
+        label: "Schedule Trigger",
+        description: "Run this workflow on a cron schedule",
+        icon: CalendarClock,
+        color: "#7c5ce1",
+        bg: "#eee8ff",
+        border: "#c5b5ff",
+        category: "Triggers",
+    },
     ai: {
         type: "ai",
         label: "AI",
@@ -56,7 +78,7 @@ export const NODE_REGISTRY = {
     email: {
         type: "email",
         label: "Email",
-        description: "Send notifications via email",
+        description: "Read emails or send notifications via Gmail",
         icon: Mail,
         color: "#d97706",        // amber
         bg: "#fef3c7",
@@ -88,6 +110,8 @@ export const NODE_REGISTRY = {
 
 // Stable display order for the sidebar palette.
 export const NODE_ORDER = [
+    "manual_trigger",
+    "schedule_trigger",
     "ai",
     "http",
     "youtube",

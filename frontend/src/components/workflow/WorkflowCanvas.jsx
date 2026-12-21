@@ -13,7 +13,6 @@ import "@xyflow/react/dist/style.css";
 
 import api from "../../services/api";
 
-import CustomNode from "../nodes/CustomNode";
 import NodeSidebar from "./NodeSidebar";
 import useWorkflow from "../../hooks/useWorkflow";
 import RunResultPanel
@@ -50,7 +49,6 @@ export default function WorkflowCanvas({
         setEdges,
         onEdgesChange
     ] = useEdgesState([]);
-
     const {
         selectedNode,
         setSelectedNode,
@@ -74,7 +72,9 @@ export default function WorkflowCanvas({
         handleNodeDragStop
     } = useNodeDrag();
     const {
-        runWorkflow
+        runWorkflow,
+        isRunning,
+        runError
     } = useRunWorkflow(
         workflowId,
         setRunResult,
@@ -142,7 +142,8 @@ export default function WorkflowCanvas({
                         },
                         data: {
                             label: savedNode.label,
-                            type: savedNode.type
+                            type: savedNode.type,
+                            config: savedNode.config || {}
                         }
                     }
                 ]);
@@ -153,12 +154,16 @@ export default function WorkflowCanvas({
                     error
                 );
             }
-        }, [setNodes]);
+        }, [setNodes, workflowId]);
 
     return (
         <div style={styles.shell}>
-            {/* Sticky toolbar at the very top */}
-            <RunToolbar onRun={runWorkflow} />
+            {/* Toolbar chạy toàn workflow; nút trên từng Manual Trigger chạy riêng nhánh đó. */}
+            <RunToolbar
+                onRun={runWorkflow}
+                isRunning={isRunning}
+                runError={runError}
+            />
 
             {/* Three-column workspace: palette | canvas | settings */}
             <div style={styles.workspace}>
@@ -166,6 +171,7 @@ export default function WorkflowCanvas({
                     ref={reactFlowWrapper}
                     style={styles.canvasArea}
                 >
+                    {/* Callback này cho phép nút trong Manual Trigger chạy riêng nhánh của nó. */}
                     <ReactFlowArea
                         nodes={nodes}
                         edges={edges}
@@ -176,7 +182,8 @@ export default function WorkflowCanvas({
                         onNodeClick={onNodeClick}
                         onDrop={onDrop}
                         onDragOver={onDragOver}
-                        nodeTypes={{ custom: CustomNode }}
+                        onRunTrigger={runWorkflow}
+                        isRunning={isRunning}
                     />
                 </div>
 

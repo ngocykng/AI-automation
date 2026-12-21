@@ -79,3 +79,11 @@ h1, h2, h3, p { margin-top: 0; }
 :root[data-theme="dark"] .react-flow__controls-button:hover {
     background: var(--surface-muted);
 }
+
+.run-toolbar-spinner {
+    animation: run-toolbar-spin .8s linear infinite;
+}
+
+@keyframes run-toolbar-spin {
+    to { transform: rotate(360deg); }
+}

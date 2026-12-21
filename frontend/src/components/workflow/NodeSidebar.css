@@ -1,0 +1,123 @@
+.node-settings-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    width: 300px;
+    height: 100%;
+    padding: 20px;
+    overflow-y: auto;
+    color: var(--text-primary);
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+}
+
+.node-settings-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+}
+
+.node-settings-heading h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.node-settings-panel > label:not(.schedule-active-toggle) {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.node-settings-panel > input:not([type="checkbox"]) {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 9px;
+    color: var(--text-primary);
+    background: var(--input-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+}
+
+.schedule-help {
+    margin: -4px 0 2px;
+    color: var(--text-subtle);
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.schedule-help code {
+    color: var(--accent);
+}
+
+.schedule-editor-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 4px 0;
+    padding: 3px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.schedule-editor-toggle button {
+    padding: 7px 5px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.schedule-editor-toggle button.is-selected {
+    color: var(--accent);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.node-settings-panel > select,
+.node-settings-panel > input[type="time"] {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 9px;
+    color: var(--text-primary);
+    background: var(--input-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+}
+
+.schedule-active-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 7px 0;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.schedule-active-toggle input {
+    width: 16px;
+    height: 16px;
+    accent-color: #0f9f78;
+}
+
+.schedule-error {
+    margin: 0;
+    color: #c3455a;
+    font-size: 11px;
+}
+
+.node-settings-panel .schedule-delete {
+    color: #b94155;
+    background: transparent;
+    border: 1px solid var(--border-strong);
+}

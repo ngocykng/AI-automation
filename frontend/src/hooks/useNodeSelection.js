@@ -19,10 +19,6 @@ export default function useNodeSelection() {
                 response.data
             );
 
-            setRunResult(
-                node.data?.runResult || []
-            );
-
         } catch (error) {
             console.error(error);
         }

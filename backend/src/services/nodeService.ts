@@ -8,6 +8,7 @@ import {
     getNodeByIdQuery,
 } from "../queries/nodeQueries.js";
 import { config } from "googleapis/build/src/apis/config/index.js";
+import { parseScheduleConfig } from "./scheduleConfig.js";
 
 
 export const createNode = async (
@@ -18,6 +19,9 @@ export const createNode = async (
     position_y: number,
     config: any
 ) => {
+    const nodeConfig = type === "schedule_trigger"
+        ? parseScheduleConfig(config)
+        : config;
 
     return await createNodeQuery(
         uuidv4(),
@@ -26,7 +30,7 @@ export const createNode = async (
         label,
         position_x,
         position_y,
-        config
+        nodeConfig
     );
 
 };
@@ -40,7 +44,12 @@ export const deleteNode = async (
 
 }
 export const updateNode = async (id: string, data: any) => {
-    const row = await updateNodeQuery(id, data);
+    const existingNode = await getNodeByIdQuery(id);
+    const updateData =
+        existingNode?.type === "schedule_trigger" && data.config !== undefined
+            ? { ...data, config: parseScheduleConfig(data.config) }
+            : data;
+    const row = await updateNodeQuery(id, updateData);
 
     const config = typeof row.config === "string"
         ? JSON.parse(row.config)

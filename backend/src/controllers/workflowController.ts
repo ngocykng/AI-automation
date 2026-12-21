@@ -7,6 +7,7 @@ import {
     getWorkflows,
 } from "../services/workflowService.js";
 import { executeWorkflow } from "../services/engine.js";
+import { WorkflowGraphError } from "../services/topologicalSort.js";
 import { getNodesByWorkflow } from "../services/nodeService.js";
 import { getStartNode } from "../services/workflowService.js";
 import { getworkflowRun } from "../queries/workflowQueries.js";
@@ -115,7 +116,7 @@ export const runWorkflow = async (
     try {
 
         const { id } = req.params;
-        const { input } = req.body;
+        const { input, triggerNodeId } = req.body ?? {};
 
         if (!id || Array.isArray(id)) {
             return res.status(400).json({
@@ -123,8 +124,33 @@ export const runWorkflow = async (
             });
         }
 
+        // triggerNodeId không bắt buộc: có ID thì chạy nhánh từ Manual Trigger,
+        // không có ID thì chạy toàn bộ đồ thị.
+        if (
+            triggerNodeId !== undefined &&
+            (typeof triggerNodeId !== "string" || !triggerNodeId.trim())
+        ) {
+            return res.status(400).json({
+                message: "Invalid Manual Trigger node ID"
+            });
+        }
+
         const workflow =
             await getWorkflowGraph(id);
+
+        // Xác nhận trigger thuộc workflow hiện tại trước khi gọi engine.
+        if (triggerNodeId) {
+            const triggerNode = workflow.nodes.find(
+                (node: { id: string; type: string }) =>
+                    String(node.id) === triggerNodeId &&
+                    (node.type === "manual_trigger" || node.type === "schedule_trigger")
+            );
+            if (!triggerNode) {
+                return res.status(400).json({
+                    message: "The selected node is not a trigger in this workflow"
+                });
+            }
+        }
 
         const rawUserId = (req as Request & { user?: { userId?: unknown } }).user?.userId;
         const userId = rawUserId !== undefined && rawUserId !== null ? String(rawUserId) : undefined;
@@ -135,6 +161,7 @@ export const runWorkflow = async (
                 input,
                 workflow.nodes,
                 workflow.connections,
+                triggerNodeId,
                 userId
             );
 
@@ -143,6 +170,12 @@ export const runWorkflow = async (
     } catch (error) {
 
         console.error(error);
+
+        if (error instanceof WorkflowGraphError) {
+            return res.status(400).json({
+                message: error.message
+            });
+        }
 
         res.status(500).json({
             message:

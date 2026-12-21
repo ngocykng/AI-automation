@@ -6,14 +6,23 @@ import {
     getGmailTokensByUserQuery,
     upsertGmailTokensQuery,
 } from "../queries/gmailTokenQueries.js";
+import {
+    GMAIL_READ_FIELDS,
+    parseGmailMessage,
+    type GmailReadField,
+} from "./gmailMessageParser.js";
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
 export interface EmailNodeConfig {
+    operation?: "send" | "read";
     to?: string;
     subject?: string;
     body?: string;
     text?: string;
+    query?: string;
+    maxResults?: number;
+    outputFields?: GmailReadField[];
 }
 
 /**
@@ -197,5 +206,70 @@ export async function sendGmailEmail(
         subject,
         messageId: response.data.id ?? null,
         threadId: response.data.threadId ?? null,
+    };
+}
+
+const DEFAULT_GMAIL_READ_FIELDS: GmailReadField[] = [
+    "from",
+    "to",
+    "subject",
+    "date",
+    "snippet",
+    "body",
+];
+const MAX_GMAIL_READ_RESULTS = 50;
+
+export async function readGmailEmails(
+    _input: unknown,
+    config?: EmailNodeConfig,
+    userId?: string
+) {
+    if (!userId) {
+        throw new Error("Email node requires an authenticated userId.");
+    }
+
+    const query = config?.query?.trim() || "in:inbox";
+    const maxResults = config?.maxResults ?? 10;
+    if (
+        !Number.isInteger(maxResults) ||
+        maxResults < 1 ||
+        maxResults > MAX_GMAIL_READ_RESULTS
+    ) {
+        throw new Error(`Email read limit must be between 1 and ${MAX_GMAIL_READ_RESULTS}.`);
+    }
+
+    const outputFields = config?.outputFields ?? DEFAULT_GMAIL_READ_FIELDS;
+    if (
+        outputFields.length === 0 ||
+        outputFields.some((field) => !GMAIL_READ_FIELDS.includes(field))
+    ) {
+        throw new Error("Select at least one valid email output field.");
+    }
+
+    const gmail = await getAuthorizedGmailClient(userId);
+    const listResponse = await gmail.users.messages.list({
+        userId: "me",
+        q: query,
+        maxResults,
+    });
+    const messageIds = (listResponse.data.messages ?? [])
+        .map((message) => message.id)
+        .filter((id): id is string => Boolean(id));
+    const messages = await Promise.all(
+        messageIds.map(async (id) => {
+            const response = await gmail.users.messages.get({
+                userId: "me",
+                id,
+                format: "full",
+            });
+            return parseGmailMessage(response.data, outputFields);
+        })
+    );
+
+    return {
+        status: "read",
+        query,
+        count: messages.length,
+        messages,
     };
 }

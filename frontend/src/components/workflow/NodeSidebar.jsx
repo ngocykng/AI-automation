@@ -4,8 +4,44 @@ import {
     useRef,
     useEffect,
 } from "react";
+import "./NodeSidebar.css";
 // import { updateNode } from "../../services/nodeService";
 import { useParams } from "react-router-dom";
+
+const DAYS_OF_WEEK = [
+    { value: "1", label: "Thứ Hai" },
+    { value: "2", label: "Thứ Ba" },
+    { value: "3", label: "Thứ Tư" },
+    { value: "4", label: "Thứ Năm" },
+    { value: "5", label: "Thứ Sáu" },
+    { value: "6", label: "Thứ Bảy" },
+    { value: "0", label: "Chủ Nhật" },
+];
+
+function parseSimpleSchedule(expression) {
+    const dailyOrWeekly = expression?.match(/^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-6])$/);
+    if (dailyOrWeekly) {
+        return {
+            frequency: dailyOrWeekly[3] === "*" ? "daily" : "weekly",
+            time: `${dailyOrWeekly[2].padStart(2, "0")}:${dailyOrWeekly[1].padStart(2, "0")}`,
+            day: dailyOrWeekly[3] === "*" ? "1" : dailyOrWeekly[3],
+        };
+    }
+
+    if (expression === "0 * * * *") {
+        return { frequency: "hourly", time: "09:00", day: "1" };
+    }
+    return null;
+}
+
+function buildSimpleCron(frequency, time, day) {
+    if (frequency === "hourly") return "0 * * * *";
+    const [hour, minute] = time.split(":");
+    return frequency === "weekly"
+        ? `${Number(minute)} ${Number(hour)} * * ${day}`
+        : `${Number(minute)} ${Number(hour)} * * *`;
+}
+
 export default function NodeSidebar({
     selectedNode,
     setSelectedNode,
@@ -17,6 +53,8 @@ export default function NodeSidebar({
         useState(false);
     const [gmailConnected, setGmailConnected] = useState(null);
     const [gmailError, setGmailError] = useState("");
+    const [scheduleError, setScheduleError] = useState("");
+    const [scheduleEditor, setScheduleEditor] = useState(null);
     const saveTimeout = useRef(null);
     const nodeType = selectedNode?.type || selectedNode?.data?.type;
 
@@ -118,6 +156,207 @@ export default function NodeSidebar({
         }
     }
     const nodeConfig = selectedNode?.config || selectedNode?.data?.config || {};
+
+    if (nodeType === "schedule_trigger") {
+        const cronExpression = nodeConfig.cronExpression || "0 9 * * *";
+        const parsedSimpleSchedule = parseSimpleSchedule(cronExpression);
+        const scheduleEditorMode = scheduleEditor?.nodeId === String(selectedNode.id)
+            ? scheduleEditor.mode
+            : parsedSimpleSchedule ? "simple" : "advanced";
+        const simpleSchedule = parsedSimpleSchedule || {
+            frequency: "daily",
+            time: "09:00",
+            day: "1",
+        };
+
+        const updateScheduleField = (field, value) => {
+            setScheduleError("");
+            setSelectedNode((current) => ({
+                ...current,
+                config: {
+                    ...(current.config || current.data?.config || {}),
+                    [field]: value,
+                },
+            }));
+        };
+
+        const updateSimpleSchedule = (frequency, time, day) => {
+            updateScheduleField(
+                "cronExpression",
+                buildSimpleCron(frequency, time, day)
+            );
+        };
+
+        const saveSchedule = async () => {
+            try {
+                setSaving(true);
+                setScheduleError("");
+                const response = await api.put(
+                    `/nodes/${selectedNode.id}`,
+                    selectedNode
+                );
+                setSelectedNode(response.data);
+                await loadWorkflow();
+            } catch (error) {
+                setScheduleError(
+                    error.response?.data?.message || "Không thể lưu lịch chạy."
+                );
+            } finally {
+                setSaving(false);
+            }
+        };
+
+        return (
+            <div className="node-settings-panel">
+                <div className="node-settings-heading">
+                    <h2>Schedule Trigger</h2>
+                    <button type="button" onClick={() => setSelectedNode(null)}>X</button>
+                </div>
+
+                <label htmlFor="schedule-label">Tên node</label>
+                <input
+                    id="schedule-label"
+                    value={selectedNode.label || selectedNode.data?.label || ""}
+                    onChange={(event) => setSelectedNode({
+                        ...selectedNode,
+                        label: event.target.value,
+                    })}
+                />
+
+                <div className="schedule-editor-toggle" role="group" aria-label="Cách cấu hình lịch">
+                    <button
+                        type="button"
+                        className={scheduleEditorMode === "simple" ? "is-selected" : ""}
+                        onClick={() => {
+                            if (!parsedSimpleSchedule) {
+                                updateSimpleSchedule("daily", "09:00", "1");
+                            }
+                            setScheduleEditor({
+                                nodeId: String(selectedNode.id),
+                                mode: "simple",
+                            });
+                        }}
+                    >
+                        Cấu hình đơn giản
+                    </button>
+                    <button
+                        type="button"
+                        className={scheduleEditorMode === "advanced" ? "is-selected" : ""}
+                        onClick={() => setScheduleEditor({
+                            nodeId: String(selectedNode.id),
+                            mode: "advanced",
+                        })}
+                    >
+                        Cron nâng cao
+                    </button>
+                </div>
+
+                {scheduleEditorMode === "simple" ? (
+                    <>
+                        <label htmlFor="schedule-frequency">Tần suất</label>
+                        <select
+                            id="schedule-frequency"
+                            value={simpleSchedule.frequency}
+                            onChange={(event) => updateSimpleSchedule(
+                                event.target.value,
+                                simpleSchedule.time,
+                                simpleSchedule.day
+                            )}
+                        >
+                            <option value="hourly">Mỗi giờ</option>
+                            <option value="daily">Mỗi ngày</option>
+                            <option value="weekly">Mỗi tuần</option>
+                        </select>
+
+                        {simpleSchedule.frequency !== "hourly" && (
+                            <>
+                                {simpleSchedule.frequency === "weekly" && (
+                                    <>
+                                        <label htmlFor="schedule-weekday">Ngày chạy</label>
+                                        <select
+                                            id="schedule-weekday"
+                                            value={simpleSchedule.day}
+                                            onChange={(event) => updateSimpleSchedule(
+                                                "weekly",
+                                                simpleSchedule.time,
+                                                event.target.value
+                                            )}
+                                        >
+                                            {DAYS_OF_WEEK.map((day) => (
+                                                <option key={day.value} value={day.value}>
+                                                    {day.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </>
+                                )}
+                                <label htmlFor="schedule-time">Giờ chạy</label>
+                                <input
+                                    id="schedule-time"
+                                    type="time"
+                                    value={simpleSchedule.time}
+                                    onChange={(event) => updateSimpleSchedule(
+                                        simpleSchedule.frequency,
+                                        event.target.value || "09:00",
+                                        simpleSchedule.day
+                                    )}
+                                />
+                            </>
+                        )}
+                        <p className="schedule-help">
+                            {simpleSchedule.frequency === "hourly"
+                                ? "Lịch chạy vào đầu mỗi giờ."
+                                : "Thời gian được tính theo múi giờ bên dưới."}
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <label htmlFor="schedule-cron">Cron expression</label>
+                        <input
+                            id="schedule-cron"
+                            type="text"
+                            placeholder="0 9 * * *"
+                            value={nodeConfig.cronExpression || "0 9 * * *"}
+                            onChange={(event) => updateScheduleField("cronExpression", event.target.value)}
+                        />
+                        <p className="schedule-help">
+                            Ví dụ: <code>0 9 * * *</code> chạy mỗi ngày lúc 09:00; <code>*/5 * * * *</code> chạy mỗi 5 phút.
+                        </p>
+                    </>
+                )}
+
+                <label htmlFor="schedule-timezone">Múi giờ</label>
+                <input
+                    id="schedule-timezone"
+                    type="text"
+                    placeholder="Asia/Ho_Chi_Minh"
+                    value={nodeConfig.timezone || "Asia/Ho_Chi_Minh"}
+                    onChange={(event) => updateScheduleField("timezone", event.target.value)}
+                />
+
+                <label className="schedule-active-toggle">
+                    <input
+                        type="checkbox"
+                        checked={nodeConfig.active === true}
+                        onChange={(event) => updateScheduleField("active", event.target.checked)}
+                    />
+                    <span>Active schedule</span>
+                </label>
+
+                {scheduleError && <p className="schedule-error" role="alert">{scheduleError}</p>}
+                <button type="button" disabled={saving} onClick={saveSchedule}>
+                    {saving ? "Đang lưu..." : "Lưu lịch chạy"}
+                </button>
+                <button
+                    type="button"
+                    className="schedule-delete"
+                    onClick={handdelete}
+                >
+                    Xóa node
+                </button>
+            </div>
+        );
+    }
 
     if (nodeType === "http") {
         const method = (nodeConfig.method || "GET").toUpperCase();
@@ -233,6 +472,11 @@ export default function NodeSidebar({
     }
 
     if (nodeType === "email") {
+        const emailOperation = nodeConfig.operation || "send";
+        const emailOutputFields = Array.isArray(nodeConfig.outputFields)
+            ? nodeConfig.outputFields
+            : ["from", "to", "subject", "date", "snippet", "body"];
+
         const updateEmailField = (field, value) => {
             const update = {
                 ...selectedNode,
@@ -297,31 +541,98 @@ export default function NodeSidebar({
                     }}
                 />
 
-                <label>To</label>
-                <input
-                    type="text"
-                    placeholder="user@example.com, team@example.com"
+                <label htmlFor="email-operation">Operation</label>
+                <select
+                    id="email-operation"
                     style={{ width: "100%", marginBottom: "10px" }}
-                    value={nodeConfig.to || ""}
-                    onChange={(e) => updateEmailField("to", e.target.value)}
-                />
+                    value={emailOperation}
+                    onChange={(event) => updateEmailField("operation", event.target.value)}
+                >
+                    <option value="send">Send email</option>
+                    <option value="read">Read emails</option>
+                </select>
 
-                <label>Subject</label>
-                <input
-                    type="text"
-                    placeholder="Workflow Notification"
-                    style={{ width: "100%", marginBottom: "10px" }}
-                    value={nodeConfig.subject || ""}
-                    onChange={(e) => updateEmailField("subject", e.target.value)}
-                />
+                {emailOperation === "read" ? (
+                    <>
+                        <label htmlFor="email-query">Gmail search query</label>
+                        <input
+                            id="email-query"
+                            type="text"
+                            placeholder="in:inbox newer_than:7d"
+                            style={{ width: "100%", marginBottom: "6px" }}
+                            value={nodeConfig.query || ""}
+                            onChange={(event) => updateEmailField("query", event.target.value)}
+                        />
+                        <small style={{ display: "block", marginBottom: "10px", color: "var(--text-secondary)" }}>
+                            Ví dụ: from:example@gmail.com subject:invoice
+                        </small>
 
-                <label>Body</label>
-                <textarea
-                    placeholder="Leave empty to send previous node output, or use {{input}}"
-                    style={{ width: "100%", height: "140px", marginBottom: "10px" }}
-                    value={nodeConfig.body || ""}
-                    onChange={(e) => updateEmailField("body", e.target.value)}
-                />
+                        <label htmlFor="email-max-results">Maximum emails (1–50)</label>
+                        <input
+                            id="email-max-results"
+                            type="number"
+                            min="1"
+                            max="50"
+                            style={{ width: "100%", marginBottom: "10px" }}
+                            value={nodeConfig.maxResults ?? 10}
+                            onChange={(event) => updateEmailField(
+                                "maxResults",
+                                event.target.value === "" ? "" : Number(event.target.value)
+                            )}
+                        />
+
+                        <label htmlFor="email-output-fields">Output fields</label>
+                        <select
+                            id="email-output-fields"
+                            multiple
+                            size={6}
+                            style={{ width: "100%", marginBottom: "6px" }}
+                            value={emailOutputFields}
+                            onChange={(event) => updateEmailField(
+                                "outputFields",
+                                Array.from(event.target.selectedOptions, (option) => option.value)
+                            )}
+                        >
+                            <option value="from">From</option>
+                            <option value="to">To</option>
+                            <option value="subject">Subject</option>
+                            <option value="date">Date</option>
+                            <option value="snippet">Snippet</option>
+                            <option value="body">Body</option>
+                        </select>
+                        <small style={{ display: "block", marginBottom: "10px", color: "var(--text-secondary)" }}>
+                            Giữ Ctrl (Windows) hoặc Command (Mac) để chọn nhiều trường.
+                        </small>
+                    </>
+                ) : (
+                    <>
+                        <label>To</label>
+                        <input
+                            type="text"
+                            placeholder="user@example.com, team@example.com"
+                            style={{ width: "100%", marginBottom: "10px" }}
+                            value={nodeConfig.to || ""}
+                            onChange={(e) => updateEmailField("to", e.target.value)}
+                        />
+
+                        <label>Subject</label>
+                        <input
+                            type="text"
+                            placeholder="Workflow Notification"
+                            style={{ width: "100%", marginBottom: "10px" }}
+                            value={nodeConfig.subject || ""}
+                            onChange={(e) => updateEmailField("subject", e.target.value)}
+                        />
+
+                        <label>Body</label>
+                        <textarea
+                            placeholder="Leave empty to send previous node output, or use {{input}}"
+                            style={{ width: "100%", height: "140px", marginBottom: "10px" }}
+                            value={nodeConfig.body || ""}
+                            onChange={(e) => updateEmailField("body", e.target.value)}
+                        />
+                    </>
+                )}
 
                 <div style={{ marginBottom: "14px" }}>
                     <div style={{ fontSize: "12px", marginBottom: "6px", color: gmailConnected ? "#4ade80" : "#fbbf24" }}>

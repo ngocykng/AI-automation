@@ -1,10 +1,13 @@
 import { exportWorkflowExcel } from "./exportexel.js";
-import { sendGmailEmail } from "./gmailService.js";
+import { readGmailEmails, sendGmailEmail } from "./gmailService.js";
 import { executeHttpRequest } from "./httpService.js";
 import { runAIAgent } from "./runAIagent.js";
 import { searchyoutobe } from "./youtobe.js";
 
 export const nodeRegistry = {
+    // Manual Trigger chuyển input ban đầu sang node kế tiếp mà không biến đổi dữ liệu.
+    manual_trigger: async (input: unknown) => input,
+    schedule_trigger: async (input: unknown) => input,
     http: async (
         input: any,
         config: any
@@ -56,6 +59,12 @@ export const nodeRegistry = {
         _runId?: string,
         userId?: string
     ) => {
+        if (config?.operation === "read") {
+            return await readGmailEmails(input, config, userId);
+        }
+        if (config?.operation && config.operation !== "send") {
+            throw new Error(`Unsupported email operation: ${config.operation}`);
+        }
         return await sendGmailEmail(input, config, userId);
     }
 

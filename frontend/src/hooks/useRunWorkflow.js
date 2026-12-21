@@ -1,30 +1,44 @@
+import { useCallback, useState } from "react";
 import api from "../services/api";
 
 export default function useRunWorkflow(
     workflowId,
     setRunResult,
     setNodes) {
-    const runWorkflow = async () => {
+    const [isRunning, setIsRunning] = useState(false);
+    const [runError, setRunError] = useState("");
 
+    // Không truyền triggerId để chạy toàn workflow; truyền ID để chạy riêng nhánh đó.
+    const runWorkflow = useCallback(async (triggerNodeId) => {
+        setIsRunning(true);
+        setRunError("");
         try {
             let activeWorkflowId = workflowId;
 
             if (!activeWorkflowId) {
                 const workflows = await api.get("/workflows");
 
-                if (!workflows.data.length) return;
+                if (!workflows.data.length) {
+                    throw new Error("Create a workflow before running it.");
+                }
 
                 activeWorkflowId = workflows.data[0].id;
             }
 
+            // Giữ input mặc định; chỉ gửi triggerNodeId khi chạy từ nút trên Manual Trigger.
+            const payload = { input: "Xin chào AI" };
+            if (triggerNodeId) {
+                payload.triggerNodeId = triggerNodeId;
+            }
+
             const response = await api.post(
                 `/workflows/${activeWorkflowId}/run`,
-                {
-                    input: "Xin chào AI"
-                }
+                payload
             );
+            // Lưu kết quả từng node để bảng Run output có thể hiển thị theo node đang chọn.
             const result = response.data;
-            setRunResult(response.data);
+            const nodeResults = Array.isArray(result?.results) ? result.results : [];
+            setRunResult(nodeResults);
 
             setNodes((prev) =>
                 prev.map((node) => {
@@ -37,10 +51,8 @@ export default function useRunWorkflow(
                             data: {
                                 ...node.data,
                                 status: "success",
-                                result: result,
-                                count: Array.isArray(result)
-                                    ? result.length
-                                    : 1
+                                result,
+                                count: nodeResults.length
                             }
                         };
                     }
@@ -50,8 +62,15 @@ export default function useRunWorkflow(
 
         } catch (error) {
             console.error(error);
+            setRunError(
+                error.response?.data?.message ||
+                error.message ||
+                "Workflow failed to run."
+            );
+        } finally {
+            setIsRunning(false);
         }
-    };
+    }, [workflowId, setRunResult, setNodes]);
 
-    return { runWorkflow };
+    return { runWorkflow, isRunning, runError };
 }

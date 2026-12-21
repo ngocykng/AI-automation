@@ -7,6 +7,8 @@ import {
     getNodesByWorkflow,
     getNodeById
 } from "../services/nodeService.js";
+import { ScheduleConfigError } from "../services/scheduleConfig.js";
+import { refreshSchedules } from "../services/scheduleScheduler.js";
 
 export const create = async (
     req: Request,
@@ -34,12 +36,16 @@ export const create = async (
                 config
             );
 
+        await refreshSchedules();
         res.status(201).json(node);
 
     } catch (error: any) {
 
         console.error(error);
 
+        if (error instanceof ScheduleConfigError) {
+            return res.status(400).json({ message: error.message });
+        }
         res.status(500).json({
             message: error.message
         });
@@ -63,6 +69,7 @@ export const remove = async (
                 req.params.id
             );
 
+        await refreshSchedules();
         res.json(node);
     } catch (error: any) {
         console.error(error);
@@ -90,9 +97,13 @@ export const update = async (
                 id,
                 req.body
             );
+        await refreshSchedules();
         res.json(node);
     } catch (error: any) {
         console.error(error);
+        if (error instanceof ScheduleConfigError) {
+            return res.status(400).json({ message: error.message });
+        }
         res.status(500).json({
             message: error.message
         });
