@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, GripVertical } from "lucide-react";
 import { getNodesByCategory } from "./nodeRegistry";
-import "./Sidebar.css";
+import "./sidebar.css";
 
 export default function Sidebar() {
     const [query, setQuery] = useState("");
