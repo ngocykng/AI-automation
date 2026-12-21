@@ -1,4 +1,4 @@
-import cron from "node-cron";
+import { CronExpressionParser } from "cron-parser";
 
 export interface ScheduleConfig {
     active: boolean;
@@ -33,14 +33,13 @@ export function parseScheduleConfig(value: unknown): ScheduleConfig {
             ? config.timezone.trim()
             : DEFAULT_SCHEDULE_CONFIG.timezone;
 
-    if (!cron.validate(cronExpression)) {
-        throw new ScheduleConfigError("Invalid cron expression.");
-    }
-
     try {
         new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+        CronExpressionParser.parse(cronExpression, { tz: timezone });
     } catch {
-        throw new ScheduleConfigError(`Invalid timezone: ${timezone}`);
+        throw new ScheduleConfigError(
+            `Invalid cron expression or timezone: "${cronExpression}" (${timezone}).`
+        );
     }
 
     return {

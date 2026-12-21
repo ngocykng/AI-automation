@@ -1,8 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-
-const gemini = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY!, // API key từ Google AI Studio
-});
+import { getRuntimeEnv } from "../runtime/runtimeEnv.js";
 
 const youtubeSummaryPrompt = `
 Hãy tóm tắt danh sách video từ dữ liệu JSON đầu vào.
@@ -40,11 +37,15 @@ const isYouTubeVideoList = (input: string): boolean => {
 };
 
 async function runGroq(prompt: string) {
+    const apiKey = getRuntimeEnv().GROQ_API_KEY;
+    if (!apiKey) {
+        throw new Error("GROQ_API_KEY is not configured.");
+    }
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
             model: "openai/gpt-oss-20b",
@@ -59,11 +60,40 @@ async function runGroq(prompt: string) {
         throw new Error(await res.text());
     }
 
-    const data = await res.json();
-    return data.choices[0].message.content;
+    const data: unknown = await res.json();
+    if (!data || typeof data !== "object" || !("choices" in data)) {
+        throw new Error("Groq returned an invalid response.");
+    }
+    const choices = data.choices;
+    if (!Array.isArray(choices)) {
+        throw new Error("Groq returned an invalid response.");
+    }
+    const firstChoice: unknown = choices[0];
+    if (
+        !firstChoice ||
+        typeof firstChoice !== "object" ||
+        !("message" in firstChoice)
+    ) {
+        throw new Error("Groq returned no response content.");
+    }
+    const message = firstChoice.message;
+    if (
+        !message ||
+        typeof message !== "object" ||
+        !("content" in message) ||
+        typeof message.content !== "string"
+    ) {
+        throw new Error("Groq returned no response content.");
+    }
+    return message.content;
 }
 
 async function runGemini(prompt: string, model: string) {
+    const apiKey = getRuntimeEnv().GEMINI_API_KEY;
+    if (!apiKey) {
+        throw new Error("GEMINI_API_KEY is not configured.");
+    }
+    const gemini = new GoogleGenAI({ apiKey });
     const response = await gemini.models.generateContent({
         model,
         contents: [

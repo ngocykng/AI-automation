@@ -1,21 +1,18 @@
 import { type Request, type Response } from "express";
 
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import {
     createUserQuery,
     findUserByEmailQuery,
 } from "../queries/userQueries.js";
-
-const JWT_SECRET = process.env.JWT_SECRET;
-// Guarded at startup in middleware/auth.ts; the non-null assertion is safe here.
-const SECRET: string = JWT_SECRET!;
+import { getRuntimeEnv } from "../runtime/runtimeEnv.js";
 
 // Pre-computed bcrypt hash used only to keep login timing constant for
 // non-existent users (anti-enumeration, HIGH-10). Same cost factor as
 // the real hash so bcrypt.compare takes the same time in both branches.
-const DUMMY_HASH = bcrypt.hashSync("dummy", 12);
+const DUMMY_HASH = "$2b$12$9S07qQdMfK33W4tiFiyq4OwOOnO.QLmrrh.9fQ2i3Tgpa6Zm7/Wia";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
@@ -95,9 +92,14 @@ export async function login(
             });
         }
 
+        const secret = getRuntimeEnv().JWT_SECRET;
+        if (!secret) {
+            throw new Error("JWT_SECRET is not configured.");
+        }
+
         const token = jwt.sign(
             { userId: user.id, email: user.email, role: user.role },
-            SECRET,
+            secret,
             { expiresIn: "7d", algorithm: "HS256" }
         );
 

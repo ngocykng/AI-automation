@@ -1,11 +1,10 @@
-import { readFile, readdir } from "node:fs/promises";
-import { resolve } from "node:path";
 import { google } from "googleapis";
 
 import {
     getGmailTokensByUserQuery,
     upsertGmailTokensQuery,
 } from "../queries/gmailTokenQueries.js";
+import { getRuntimeEnv, isWorkerRuntime } from "../runtime/runtimeEnv.js";
 import {
     GMAIL_READ_FIELDS,
     parseGmailMessage,
@@ -26,26 +25,49 @@ export interface EmailNodeConfig {
 }
 
 /**
- * Create a Google OAuth2 client from `GMAIL_CREDENTIALS_PATH` or a single
- * `client_secret*.json` file in the backend working directory.
+ * Load the Google OAuth client JSON from a Worker secret or local environment.
  */
 export async function createGmailOAuthClient() {
-    let credentialsPath = process.env.GMAIL_CREDENTIALS_PATH;
-    if (!credentialsPath) {
+    const runtimeEnv = getRuntimeEnv();
+    let credentialsJson = runtimeEnv.GMAIL_OAUTH_CLIENT_JSON;
+    if (
+        (typeof credentialsJson !== "string" || !credentialsJson.trim()) &&
+        typeof runtimeEnv.GMAIL_CREDENTIALS_PATH === "string"
+    ) {
+        const { readFile } = await import("node:fs/promises");
+        const { resolve } = await import("node:path");
+        credentialsJson = await readFile(
+            resolve(process.cwd(), runtimeEnv.GMAIL_CREDENTIALS_PATH),
+            "utf8"
+        );
+    }
+    if (
+        (typeof credentialsJson !== "string" || !credentialsJson.trim()) &&
+        !isWorkerRuntime()
+    ) {
+        const { readdir, readFile } = await import("node:fs/promises");
+        const { resolve } = await import("node:path");
         const candidates = (await readdir(process.cwd()))
             .filter((name) => /^client_secret.*\.json$/i.test(name));
-        if (candidates.length !== 1 || !candidates[0]) {
+        if (candidates.length === 1 && candidates[0]) {
+            credentialsJson = await readFile(
+                resolve(process.cwd(), candidates[0]),
+                "utf8"
+            );
+        } else {
             throw new Error(
                 candidates.length === 0
-                    ? "No client_secret*.json file found in the backend directory."
-                    : "Multiple OAuth client files found. Set GMAIL_CREDENTIALS_PATH in backend/.env."
+                    ? "No OAuth client JSON configured. Set GMAIL_OAUTH_CLIENT_JSON."
+                    : "Multiple OAuth client files found. Set GMAIL_CREDENTIALS_PATH."
             );
         }
-        credentialsPath = candidates[0];
     }
-
-    const content = await readFile(resolve(process.cwd(), credentialsPath), "utf8");
-    const credentials = JSON.parse(content);
+    if (typeof credentialsJson !== "string" || !credentialsJson.trim()) {
+        throw new Error(
+            "Set GMAIL_OAUTH_CLIENT_JSON to the OAuth client JSON secret."
+        );
+    }
+    const credentials = JSON.parse(credentialsJson);
     // Accept both the web-server OAuth format and the Desktop app format.
     const clientConfig = credentials.web ?? credentials.installed;
 
@@ -57,11 +79,12 @@ export async function createGmailOAuthClient() {
 
     // Web clients use their registered route. Desktop clients use a loopback
     // redirect and are received by the root handler in app.ts.
-    const redirectUri = credentials.web
-        ? process.env.GMAIL_REDIRECT_URI ?? clientConfig.redirect_uris?.[0]
-        : `http://localhost:${process.env.PORT || 3000}`;
+    const redirectUri = runtimeEnv.GMAIL_REDIRECT_URI ??
+        (credentials.web
+            ? clientConfig.redirect_uris?.[0]
+            : `http://localhost:${runtimeEnv.PORT || 3000}`);
     if (!redirectUri) {
-        throw new Error("Set GMAIL_REDIRECT_URI or add a redirect URI to credentials.json.");
+        throw new Error("Set GMAIL_REDIRECT_URI to the registered Google OAuth callback URL.");
     }
 
     return new google.auth.OAuth2(

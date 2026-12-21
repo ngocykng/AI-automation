@@ -1,17 +1,6 @@
 import { type NextFunction, type Request, type Response } from "express";
 import jwt from "jsonwebtoken";
-import {google} from "googleapis";
-import fs from "fs";    
-import readline from "readline";
-
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-    // Fail-fast: refuse to start the process if the secret is missing.
-    // CRIT-4: a literal default here would make tokens forgeable.
-    throw new Error(
-        "JWT_SECRET is not set. Set it in backend/.env before starting the server."
-    );
-}
+import { getRuntimeEnv } from "../runtime/runtimeEnv.js";
 
 export const authMiddleware = (
     req: Request,
@@ -25,10 +14,15 @@ export const authMiddleware = (
         return res.status(401).json({ error: "No token" });
     }
 
+    const jwtSecret = getRuntimeEnv().JWT_SECRET;
+    if (!jwtSecret) {
+        return res.status(500).json({ error: "JWT_SECRET is not configured" });
+    }
+
     try {
         const decoded = jwt.verify(
             token,
-            JWT_SECRET,
+            jwtSecret,
             { algorithms: ["HS256"] }
         );
         (req as any).user = decoded;
