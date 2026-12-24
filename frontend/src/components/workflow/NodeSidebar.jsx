@@ -478,14 +478,33 @@ export default function NodeSidebar({
             : ["from", "to", "subject", "date", "snippet", "body"];
 
         const updateEmailField = (field, value) => {
+            const updatedConfig = {
+                ...nodeConfig,
+                [field]: value,
+            };
             const update = {
                 ...selectedNode,
-                config: {
-                    ...nodeConfig,
-                    [field]: value,
+                config: updatedConfig,
+                data: {
+                    ...selectedNode.data,
+                    config: updatedConfig,
                 },
             };
             setSelectedNode(update);
+            setNodes((nodes) =>
+                nodes.map((node) =>
+                    node.id === update.id
+                        ? {
+                            ...node,
+                            config: updatedConfig,
+                            data: {
+                                ...node.data,
+                                config: updatedConfig,
+                            },
+                        }
+                        : node
+                )
+            );
             triggerautoSave(update);
         };
 
