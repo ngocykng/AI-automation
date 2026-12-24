@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "ai-automation-api",
+  "name": "ai-automation",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-21",
   "compatibility_flags": ["nodejs_compat"],
