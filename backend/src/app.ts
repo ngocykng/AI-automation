@@ -17,8 +17,14 @@ app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
 });
 
-// Desktop OAuth clients redirect to a loopback URL without a path.
-app.get("/", gmailOAuthCallback);
+// Keep desktop OAuth callback support, but expose a useful root health response
+// when someone opens the Worker URL directly in a browser.
+app.get("/", (req, res) => {
+    if (typeof req.query.state === "string") {
+        return gmailOAuthCallback(req, res);
+    }
+    return res.json({ status: "ok" });
+});
 
 // Auth endpoints (public — these issue the JWT).
 app.use("/api/auth", authRouter);

@@ -5,6 +5,10 @@ import {
     login,
     register,
 } from "../controllers/userController.js";
+import {
+    consumeGmailOAuthStateQuery,
+    createGmailOAuthStateQuery,
+} from "../queries/gmailTokenQueries.js";
 import { authMiddleware } from "../middleware/auth.js";
 import {
     createGmailOAuthClient,
@@ -15,7 +19,6 @@ import {
 const router = Router();
 
 const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.modify"];
-const pendingOAuthStates = new Map<string, { userId: string; expiresAt: number }>();
 
 function getAuthenticatedUserId(req: Request): string | null {
     const rawUserId = (req as Request & { user?: { userId?: unknown } }).user?.userId;
@@ -32,10 +35,7 @@ router.get("/gmail/url", authMiddleware, async (req, res) => {
     try {
         const oauth2Client = await createGmailOAuthClient();
         const state = randomBytes(24).toString("hex");
-        pendingOAuthStates.set(state, {
-            userId,
-            expiresAt: Date.now() + 10 * 60 * 1000,
-        });
+        await createGmailOAuthStateQuery(state, userId);
 
         const url = oauth2Client.generateAuthUrl({
             access_type: "offline",
@@ -74,10 +74,18 @@ router.get("/gmail/status", authMiddleware, async (req, res) => {
 // in PostgreSQL scoped to the userId associated with the OAuth state.
 async function handleGmailOAuthCallback(req: Request, res: Response) {
     const state = typeof req.query.state === "string" ? req.query.state : "";
-    const pending = pendingOAuthStates.get(state);
-    pendingOAuthStates.delete(state);
+    if (!state) {
+        return res.status(400).send("Invalid or expired Gmail OAuth state. Start authorization again.");
+    }
 
-    if (!state || !pending || pending.expiresAt < Date.now()) {
+    let userId: string | null;
+    try {
+        userId = await consumeGmailOAuthStateQuery(state);
+    } catch (error) {
+        console.error("Could not verify Gmail OAuth state:", error);
+        return res.status(500).send("Could not verify Gmail authorization. Please try again.");
+    }
+    if (!userId) {
         return res.status(400).send("Invalid or expired Gmail OAuth state. Start authorization again.");
     }
 
@@ -89,7 +97,7 @@ async function handleGmailOAuthCallback(req: Request, res: Response) {
     try {
         const oauth2Client = await createGmailOAuthClient();
         const { tokens } = await oauth2Client.getToken(code);
-        await saveGmailTokens(pending.userId, tokens as Record<string, unknown>);
+        await saveGmailTokens(userId, tokens as Record<string, unknown>);
         res.send("Gmail authorization succeeded. You can close this page.");
     } catch (error) {
         console.error("Gmail OAuth callback failed:", error);

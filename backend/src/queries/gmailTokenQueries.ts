@@ -21,6 +21,55 @@ async function ensureGmailTokensTable() {
     await ensureTablePromise;
 }
 
+let ensureGmailOAuthStatesTablePromise: Promise<void> | null = null;
+
+async function ensureGmailOAuthStatesTable() {
+    if (!ensureGmailOAuthStatesTablePromise) {
+        ensureGmailOAuthStatesTablePromise = pool
+            .query(
+                `CREATE TABLE IF NOT EXISTS gmail_oauth_states (
+                    state TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    expires_at TIMESTAMPTZ NOT NULL
+                )`
+            )
+            .then(() => undefined)
+            .catch((error) => {
+                ensureGmailOAuthStatesTablePromise = null;
+                throw error;
+            });
+    }
+    await ensureGmailOAuthStatesTablePromise;
+}
+
+export async function createGmailOAuthStateQuery(
+    state: string,
+    userId: string
+): Promise<void> {
+    await ensureGmailOAuthStatesTable();
+    await pool.query(
+        `DELETE FROM gmail_oauth_states WHERE expires_at <= NOW()`
+    );
+    await pool.query(
+        `INSERT INTO gmail_oauth_states (state, user_id, expires_at)
+         VALUES ($1, $2, NOW() + INTERVAL '10 minutes')`,
+        [state, userId]
+    );
+}
+
+export async function consumeGmailOAuthStateQuery(
+    state: string
+): Promise<string | null> {
+    await ensureGmailOAuthStatesTable();
+    const result = await pool.query<{ user_id: string }>(
+        `DELETE FROM gmail_oauth_states
+          WHERE state = $1 AND expires_at > NOW()
+          RETURNING user_id`,
+        [state]
+    );
+    return result.rows[0]?.user_id ?? null;
+}
+
 export async function getGmailTokensByUserQuery(
     userId: string
 ): Promise<Record<string, unknown> | null> {
