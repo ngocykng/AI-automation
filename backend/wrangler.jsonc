@@ -4,6 +4,13 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-21",
   "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "de955a4002074fb1a16655aab695a75c"
+    }
+  ],
   "triggers": {
     "crons": ["* * * * *"]
   },
