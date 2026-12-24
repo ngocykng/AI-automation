@@ -156,6 +156,29 @@ export default function NodeSidebar({
         }
     }
     const nodeConfig = selectedNode?.config || selectedNode?.data?.config || {};
+    const applyNodeUpdate = (update) => {
+        setSelectedNode(update);
+        setNodes((nodes) =>
+            nodes.map((node) =>
+                node.id === update.id
+                    ? {
+                        ...node,
+                        ...update,
+                        data: {
+                            ...node.data,
+                            ...update.data,
+                            ...(update.label !== undefined
+                                ? { label: update.label }
+                                : {}),
+                            ...(update.config !== undefined
+                                ? { config: update.config }
+                                : {}),
+                        },
+                    }
+                    : node
+            )
+        );
+    };
 
     if (nodeType === "schedule_trigger") {
         const cronExpression = nodeConfig.cronExpression || "0 9 * * *";
@@ -171,13 +194,20 @@ export default function NodeSidebar({
 
         const updateScheduleField = (field, value) => {
             setScheduleError("");
-            setSelectedNode((current) => ({
-                ...current,
+            const updatedConfig = {
+                ...nodeConfig,
+                [field]: value,
+            };
+            applyNodeUpdate({
+                ...selectedNode,
                 config: {
-                    ...(current.config || current.data?.config || {}),
-                    [field]: value,
+                    ...updatedConfig,
                 },
-            }));
+                data: {
+                    ...selectedNode.data,
+                    config: updatedConfig,
+                },
+            });
         };
 
         const updateSimpleSchedule = (frequency, time, day) => {
@@ -217,10 +247,14 @@ export default function NodeSidebar({
                 <input
                     id="schedule-label"
                     value={selectedNode.label || selectedNode.data?.label || ""}
-                    onChange={(event) => setSelectedNode({
-                        ...selectedNode,
-                        label: event.target.value,
-                    })}
+                    onChange={(event) => {
+                        const label = event.target.value;
+                        applyNodeUpdate({
+                            ...selectedNode,
+                            label,
+                            data: { ...selectedNode.data, label },
+                        });
+                    }}
                 />
 
                 <div className="schedule-editor-toggle" role="group" aria-label="Cách cấu hình lịch">
@@ -361,14 +395,13 @@ export default function NodeSidebar({
     if (nodeType === "http") {
         const method = (nodeConfig.method || "GET").toUpperCase();
         const updateHttpField = (field, value) => {
+            const updatedConfig = { ...nodeConfig, [field]: value };
             const update = {
                 ...selectedNode,
-                config: {
-                    ...nodeConfig,
-                    [field]: value,
-                },
+                config: updatedConfig,
+                data: { ...selectedNode.data, config: updatedConfig },
             };
-            setSelectedNode(update);
+            applyNodeUpdate(update);
             triggerautoSave(update);
         };
 
@@ -403,11 +436,13 @@ export default function NodeSidebar({
                     style={{ width: "100%", marginBottom: "10px" }}
                     value={selectedNode.label || selectedNode.data?.label || ""}
                     onChange={(e) => {
+                        const label = e.target.value;
                         const update = {
                             ...selectedNode,
-                            label: e.target.value,
+                            label,
+                            data: { ...selectedNode.data, label },
                         };
-                        setSelectedNode(update);
+                        applyNodeUpdate(update);
                         triggerautoSave(update);
                     }}
                 />
@@ -490,21 +525,7 @@ export default function NodeSidebar({
                     config: updatedConfig,
                 },
             };
-            setSelectedNode(update);
-            setNodes((nodes) =>
-                nodes.map((node) =>
-                    node.id === update.id
-                        ? {
-                            ...node,
-                            config: updatedConfig,
-                            data: {
-                                ...node.data,
-                                config: updatedConfig,
-                            },
-                        }
-                        : node
-                )
-            );
+            applyNodeUpdate(update);
             triggerautoSave(update);
         };
 
@@ -551,11 +572,13 @@ export default function NodeSidebar({
                     style={{ width: "100%", marginBottom: "10px" }}
                     value={selectedNode.label || selectedNode.data?.label || ""}
                     onChange={(e) => {
+                        const label = e.target.value;
                         const update = {
                             ...selectedNode,
-                            label: e.target.value,
+                            label,
+                            data: { ...selectedNode.data, label },
                         };
-                        setSelectedNode(update);
+                        applyNodeUpdate(update);
                         triggerautoSave(update);
                     }}
                 />
@@ -783,12 +806,14 @@ export default function NodeSidebar({
                 }}
                 value={selectedNode.label || selectedNode.data?.label || ""}
                 onChange={(e) => {
+                    const label = e.target.value;
                     const update = {
                         ...selectedNode,
-                        label: e.target.value
+                        label,
+                        data: { ...selectedNode.data, label },
                     };
-                    setSelectedNode(update)
-                    triggerautoSave();
+                    applyNodeUpdate(update);
+                    triggerautoSave(update);
                 }
                 }
             />
@@ -797,24 +822,26 @@ export default function NodeSidebar({
             <select
                 style={{ width: "100%", marginBottom: "18px" }}
                 value={
-                    selectedNode.config?.model ||
-                    (selectedNode.config?.provider === "groq"
+                    nodeConfig.model ||
+                    (nodeConfig.provider === "groq"
                         ? "llama-3.1-8b-instant"
                         : "gemini-2.5-flash")
                 }
                 onChange={(e) => {
+                    const updatedConfig = {
+                        ...nodeConfig,
+                        model: e.target.value,
+                    };
                     const update = {
                         ...selectedNode,
-                        config: {
-                            ...selectedNode.config,
-                            model: e.target.value,
-                        },
+                        config: updatedConfig,
+                        data: { ...selectedNode.data, config: updatedConfig },
                     };
-                    setSelectedNode(update);
-                    triggerautoSave();
+                    applyNodeUpdate(update);
+                    triggerautoSave(update);
                 }}
             >
-                {selectedNode.config?.provider === "groq" ? (
+                {nodeConfig.provider === "groq" ? (
                     <>
                         <option value="llama-3.1-8b-instant">
                             llama-3.1-8b-instant
@@ -843,18 +870,20 @@ export default function NodeSidebar({
                     height: "150px"
                 }}
                 value={
-                    selectedNode.config?.prompt || selectedNode.data?.config?.prompt || ""
+                    nodeConfig.prompt || ""
                 }
                 onChange={(e) => {
+                    const updatedConfig = {
+                        ...nodeConfig,
+                        prompt: e.target.value,
+                    };
                     const update = {
                         ...selectedNode,
-                        config: {
-                            ...selectedNode.config,
-                            prompt: e.target.value
-                        }
+                        config: updatedConfig,
+                        data: { ...selectedNode.data, config: updatedConfig },
                     };
-                    setSelectedNode(update);
-                    triggerautoSave();
+                    applyNodeUpdate(update);
+                    triggerautoSave(update);
                 }}
             />
 
